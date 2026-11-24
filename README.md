@@ -1,13 +1,15 @@
 # Mason's Mate
 
+**Live:** https://masons-mate.vercel.app · developer notes: [CLAUDE.md](CLAUDE.md)
+
 A web app for masons: take-offs, a home designer with a brick-by-brick 3D view, coursing, mortar and concrete,
 a catalog where masons add their own brick sizes, and estimates a client can read.
 
 | Part | Stack | Port |
 |---|---|---|
 | `frontend/` | React 19, TypeScript, Vite, Ant Design 6, Tailwind 4, React Query, three.js (react-three-fiber) | 5175 |
-| `backend/` | Python FastAPI, pyodbc, JWT | 8079 |
-| database | SQL Server `Incomecalculator_local`, schema **`brisk`** (every table is `brisk.<name>`) | |
+| `backend/` | Python FastAPI, psycopg 3, JWT | 8079 |
+| database | PostgreSQL (e.g. Neon), schema **`brisk`** (every table is `brisk.<name>`) | |
 
 ## Features
 - **Home Designer** (`/designs`): draw walls on a grid with snapping to grid, wall ends, 45°/90°, and to whole and
@@ -34,16 +36,16 @@ a catalog where masons add their own brick sizes, and estimates a client can rea
 - Imperial/metric switch in the header. Imperial inputs take `24' 6"`, `8'`, `30"` or `3/8`. The API is metric (mm).
 
 ## Setup
-1. **Database**: run, in order, against `Incomecalculator_local`:
-   `backend/sql/setup/01_brisk_schema.sql`, then `backend/sql/setup/02_brisk_metadata.sql`.
-   Both are idempotent and touch only schema `brisk`. To change a starter template, edit
-   `backend/scripts/build_templates.py` and regenerate that section of `02`.
+1. **Database**: create a PostgreSQL database, put its URL in `backend/.env` as `DATABASE_URL`, then run
+   `backend\.venv\Scripts\python backend\scripts\db_setup.py` (runs every `backend/sql/setup/*.sql` in order).
+   Both are idempotent and touch only schema `brisk` (plus a `public.sysutcdatetime()` helper). To change a starter
+   template, edit `backend/scripts/build_templates.py` and regenerate that section of `02`.
 2. **Backend**
    ```
    cd backend
    python -m venv .venv
    .venv\Scripts\python -m pip install -r requirements.txt
-   copy .env.example .env      # fill DB_PASSWORD and a long random JWT_SECRET
+   copy .env.example .env      # fill DATABASE_URL and a long random JWT_SECRET
    .venv\Scripts\python scripts\create_user.py you@company.com "Your Name" admin <password>
    .venv\Scripts\python -m uvicorn app.main:app --port 8079
    ```
@@ -55,6 +57,11 @@ a catalog where masons add their own brick sizes, and estimates a client can rea
    ```
    Production: `npm run build`, then serve `frontend/dist`. If the bundler runs out of memory, set
    `NODE_OPTIONS=--max-old-space-size=6144`.
+
+## Deploy (Vercel)
+`vercel.json` builds `frontend/` as static files and runs the FastAPI app as one Python function (`api/index.py`).
+Set `DATABASE_URL` and `JWT_SECRET` as environment variables on the Vercel project, then create the first user with
+`scripts/create_user.py` from a machine that has the same `DATABASE_URL`.
 
 ## Checks
 - `backend`: `.venv\Scripts\python -m pytest -q tests` (calculators, design take-off, unit conversion, estimate totals)
