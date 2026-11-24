@@ -1,0 +1,6 @@
+# Python packages for the Vercel function (api/index.py); same as backend/requirements.txt without the local server and tests
+fastapi>=0.140
+pydantic-settings>=2.4
+psycopg[binary]>=3.2
+pyjwt>=2.9
+bcrypt>=4.2

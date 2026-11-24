@@ -1,0 +1,12 @@
+# local only
+.env
+.venv/
+__pycache__/
+.pytest_cache/
+node_modules/
+dist/
+*.log
+.admin_password.txt
+.vercel/
+# test runs, screenshots, demo video pipeline and the old SQL Server scripts
+analysis/

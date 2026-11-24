@@ -1,0 +1,55 @@
+/**
+ * Every icon the app uses, re-exported under the name of what it means in the UI
+ * (screens say <ProjectsIcon /> rather than <FolderOutlined />, and an icon can be swapped in one place).
+ */
+export {
+  // navigation and app frame
+  ArrowLeftOutlined as BackIcon,
+  AppstoreOutlined as CatalogIcon,
+  CalculatorOutlined as CalculatorIcon,
+  DashboardOutlined as DashboardIcon,
+  FileTextOutlined as EstimatesIcon,
+  FolderOpenOutlined as ProjectsIcon,
+  HomeOutlined as DesignerIcon,
+  LogoutOutlined as LogoutIcon,
+  MenuOutlined as MenuIcon,
+  MoonOutlined as DarkModeIcon,
+  SettingOutlined as SettingsIcon,
+  SunOutlined as LightModeIcon,
+  UserOutlined as UserIcon,
+  // actions
+  CheckOutlined as CheckIcon,
+  CloseOutlined as CloseIcon,
+  CopyOutlined as CopyIcon,
+  DeleteOutlined as DeleteIcon,
+  DownloadOutlined as DownloadIcon,
+  EditOutlined as EditIcon,
+  EyeOutlined as ViewIcon,
+  InboxOutlined as ArchiveIcon,
+  LeftOutlined as PreviousIcon,
+  LoadingOutlined as LoadingIcon,
+  PlusOutlined as AddIcon,
+  PrinterOutlined as PrintIcon,
+  ReloadOutlined as RefreshIcon,
+  RightOutlined as NextIcon,
+  SaveOutlined as SaveIcon,
+  ShoppingCartOutlined as AddToEstimateIcon,
+  UndoOutlined as UndoIcon,
+  RedoOutlined as RedoIcon,
+  // designer tools
+  AimOutlined as SelectToolIcon,
+  BorderOutlined as WallToolIcon,
+  BlockOutlined as View3dIcon,
+  ColumnWidthOutlined as MeasureIcon,
+  ExpandOutlined as FitIcon,
+  FontSizeOutlined as LabelToolIcon,
+  LayoutOutlined as PlanIcon,
+  ZoomInOutlined as ZoomInIcon,
+  ZoomOutOutlined as ZoomOutIcon,
+  // status and info
+  CloudOutlined as WeatherIcon,
+  ExclamationCircleOutlined as WarningIcon,
+  InfoCircleOutlined as InfoIcon,
+  LockOutlined as PasswordIcon,
+  MailOutlined as EmailIcon,
+} from '@ant-design/icons'

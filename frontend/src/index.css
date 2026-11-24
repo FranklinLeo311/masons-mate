@@ -1,0 +1,46 @@
+/* Global stylesheet: Tailwind theme + utilities, page container, display/number fonts, tabs, scrollbars.
+   Tailwind utilities only - Ant Design owns the base/reset styles (no preflight). */
+@layer theme, antd, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+
+/* App colours for Tailwind classes (bg-primary, text-brick...); keep equal to palette in utils/colors.ts */
+@theme {
+  --color-primary: #a3361f;
+  --color-brick: #a3361f;
+  --color-chalk: #2563a8;
+  --color-mortar: #d8d4cc;
+  --color-charcoal: #1e2321;
+  --font-display: "Big Shoulders Display", "Arial Narrow", Impact, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+}
+
+html, body, #root { height: 100%; margin: 0; }
+body { font-family: Barlow, "Segoe UI", system-ui, sans-serif; font-size: 15px; }
+
+/* standard page container */
+.page { padding: 16px 20px; display: flex; flex-direction: column; gap: 14px; }
+@media (max-width: 767px) { .page { padding: 10px; } }
+
+/* big condensed numbers on take-off results */
+.figure { font-family: var(--font-display); font-weight: 800; font-size: 34px; line-height: 1.05; }
+.figure-label { font-size: 11px; letter-spacing: .07em; text-transform: uppercase; font-weight: 700; opacity: .6; }
+.num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.display-title { font-family: var(--font-display); font-weight: 800; text-transform: uppercase; letter-spacing: .01em; }
+
+/* striped tables (DataTable striped) */
+.ant-table .ant-table-row.table-row-alt > .ant-table-cell { background: var(--ant-color-fill-quaternary); }
+.ant-table .ant-table-row.table-row-alt:hover > .ant-table-cell { background: var(--ant-table-row-hover-bg, var(--ant-color-fill-tertiary)); }
+
+/* thin always-visible scrollbars */
+* { scrollbar-width: thin; scrollbar-color: rgba(128, 128, 128, .45) transparent; }
+*::-webkit-scrollbar { width: 9px; height: 9px; }
+*::-webkit-scrollbar-thumb { background: rgba(128, 128, 128, .45); border-radius: 6px; border: 2px solid transparent; background-clip: padding-box; }
+*::-webkit-scrollbar-track { background: transparent; }
+
+/* pill tabs: the active tab is a tinted pill, no underline */
+.ant-tabs .ant-tabs-ink-bar { display: none; }
+.ant-tabs-top > .ant-tabs-nav .ant-tabs-nav-list { padding: 6px 0; gap: 2px; }
+.ant-tabs .ant-tabs-tab { border-radius: 999px; padding: 6px 14px !important; transition: background-color .2s ease; }
+.ant-tabs .ant-tabs-tab.ant-tabs-tab-active { background: var(--ant-color-primary-bg); }
+.ant-tabs .ant-tabs-tab.ant-tabs-tab-active .ant-tabs-tab-btn { color: var(--ant-color-primary); font-weight: 600; }
