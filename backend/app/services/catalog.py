@@ -24,6 +24,7 @@ class CalcContext:
     settings: dict[str, Any] = field(default_factory=dict)
     unit_types: dict[str, dict[str, Any]] = field(default_factory=dict)
     mortar_types: dict[str, dict[str, Any]] = field(default_factory=dict)
+    concrete_grades: dict[str, dict[str, Any]] = field(default_factory=dict)
     materials: dict[str, dict[str, Any]] = field(default_factory=dict)
     lookups: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
 
@@ -38,6 +39,11 @@ class CalcContext:
             return float(self.setting(key, default))
         except (TypeError, ValueError):
             return default
+
+    @property
+    def practice(self) -> str:
+        """Building practice the calculators follow: 'india' (cement : sand, IS 456, TMT by kg) or 'us' (ASTM / CMU)."""
+        return "india" if str(self.setting("region.practice", "us")).lower() == "india" else "us"
 
     def lookup_value(self, lookup_type: str, code: str, default: float = 0.0) -> float:
         """value_number of a lookup entry (e.g. the waste % of a paver pattern)."""
@@ -80,12 +86,15 @@ def _read_context() -> CalcContext:
         mortar_rows = db.query("SELECT code, cement_parts, lime_parts, sand_parts, strength_psi, strength_mpa, use_text, sort_order "
                                "FROM brisk.mortar_types WHERE is_active = 1 ORDER BY sort_order", conn=conn)
         material_rows = db.query(f"SELECT {MATERIAL_COLUMNS} FROM brisk.materials WHERE is_active = 1 ORDER BY sort_order, name", conn=conn)
+        grade_rows = db.query("SELECT code, cement_parts, sand_parts, aggregate_parts, water_cement, strength_mpa, use_text, sort_order "
+                              "FROM brisk.concrete_grades WHERE is_active = 1 ORDER BY sort_order", conn=conn)
         lookup_rows = db.query("SELECT id, lookup_type, code, name, value_number, color, sort_order, is_active FROM brisk.lookups "
                                "WHERE is_active = 1 ORDER BY lookup_type, sort_order, name", conn=conn)
     context = CalcContext(
         settings={row["setting_key"]: typed_setting(row["setting_value"], row["data_type"]) for row in settings_rows},
         unit_types={row["code"]: row for row in unit_rows},
         mortar_types={row["code"]: row for row in mortar_rows},
+        concrete_grades={row["code"]: row for row in grade_rows},
         materials={row["code"]: row for row in material_rows},
     )
     for row in lookup_rows:

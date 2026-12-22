@@ -4,7 +4,7 @@
  */
 import { useQuery } from '@tanstack/react-query'
 import { getData } from './client'
-import type { Lookup, Meta, UnitType } from './types'
+import type { ConcreteGrade, Lookup, Meta, MortarType, Practice, UnitType } from './types'
 
 /** Query keys used for cache invalidation across screens. */
 export const queryKeys = {
@@ -21,6 +21,7 @@ export const queryKeys = {
   settings: ['settings'] as const,
   lookups: ['lookups'] as const,
   users: ['users'] as const,
+  labour: ['labour'] as const,
 }
 
 /** Boot data: settings, pick lists, bricks/blocks/pavers, mortar types, price book. Cached for 5 minutes.
@@ -45,3 +46,26 @@ export function useSetting<T extends string | number | boolean>(key: string, fal
   const { data: meta } = useMeta()
   return (meta?.settings[key] as T | undefined) ?? fallback
 }
+
+/** Building practice the calculators follow: 'india' (cement : sand, IS 456 grades, TMT by kg) or 'us'. */
+export function usePractice(): Practice {
+  return String(useSetting<string>('region.practice', 'india')).toLowerCase() === 'us' ? 'us' : 'india'
+}
+
+/** Mortar mixes of the current practice: cement : sand (India) or ASTM M/S/N/O (US). */
+export function useMortarTypes(): MortarType[] {
+  const { data: meta } = useMeta()
+  const practice = usePractice()
+  const all = meta?.mortar_types ?? []
+  const mine = all.filter((mortar) => (practice === 'india' ? !Number(mortar.lime_parts) : !!Number(mortar.lime_parts)))
+  return mine.length ? mine : all
+}
+
+/** Concrete grades (IS 456 nominal mixes). */
+export function useConcreteGrades(): ConcreteGrade[] {
+  const { data: meta } = useMeta()
+  return meta?.concrete_grades ?? []
+}
+
+/** "1:6 cement mortar" / "Type S". */
+export const mortarLabel = (code: string) => (code.includes(':') ? `${code} cement mortar` : `Type ${code}`)

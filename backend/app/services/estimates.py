@@ -6,14 +6,14 @@ import datetime as dt
 from typing import Any
 
 from app.common.sql import ESTIMATE_ROW_FROM, ESTIMATE_ROW_SELECT
-from app.common.units import round_quantity
+from app.common.units import format_money, round_quantity, rupees_in_words
 from app.core import db
 from app.core.errors import NotFound
 from app.services import catalog
 
 LINE_COLUMNS = "id, sort_order, item_code, description, quantity, unit_code, unit_price, source"
-UNIT_LABELS = {"ea": "ea", "bag": "bag", "m3": "m3", "yd3": "cu yd", "t": "t", "ton": "ton", "m": "m", "ft": "ft",
-               "m2": "m2", "ft2": "sq ft", "day": "day", "hr": "hr"}
+UNIT_LABELS = {"ea": "nos", "bag": "bag", "m3": "m3", "yd3": "cu yd", "cft": "cft", "unit": "unit", "t": "t", "ton": "ton", "kg": "kg",
+               "m": "m", "ft": "rft", "m2": "m2", "ft2": "sq ft", "l": "L", "day": "day", "hr": "hr", "ls": "LS"}
 
 
 def compute_totals(lines: list[dict[str, Any]], markup_pct: float, tax_pct: float) -> dict[str, float]:
@@ -66,7 +66,10 @@ def detail(public_id: str) -> dict[str, Any]:
     row["lines"] = active_lines(estimate_id)
     row["totals"] = compute_totals(row["lines"], row["markup_pct"], row["tax_pct"])
     context = catalog.load_context()
-    row["company"] = {key: str(context.setting(f"company.{key}", "") or "") for key in ("name", "phone", "email", "address")}
+    row["company"] = {key: str(context.setting(f"company.{key}", "") or "") for key in ("name", "phone", "email", "address", "gstin")}
+    row["tax_label"] = str(context.setting("estimate.tax_label", "Tax") or "Tax")
+    row["locale"] = str(context.setting("region.locale", "en-US") or "en-US")
+    row["amount_in_words"] = rupees_in_words(row["totals"]["total"]) if row["currency"] in ("₹", "Rs", "Rs.", "INR") else None
     return row
 
 
@@ -126,17 +129,19 @@ def remember_prices(lines: list[dict[str, Any]], conn) -> int:
 def plain_text(estimate: dict[str, Any]) -> str:
     """The estimate as fixed-width text for e-mail or messaging apps."""
     currency = estimate["currency"]
-    money = lambda amount: f"{currency}{amount:,.2f}"  # noqa: E731
+    locale = estimate.get("locale") or "en-US"
+    money = lambda amount: format_money(amount, currency, locale)  # noqa: E731
     company = estimate["company"]
     lines = [company["name"] or "Estimate"]
     lines += [part for part in (company["address"], " · ".join(filter(None, (company["phone"], company["email"])))) if part]
+    if company.get("gstin"):
+        lines.append(f"GSTIN: {company['gstin']}")
     lines += ["", f"ESTIMATE {estimate['estimate_number']} — {estimate['title']}"]
     if estimate.get("client_name"):
         lines.append(f"Client: {estimate['client_name']}")
     if estimate.get("project_name"):
         lines.append(f"Job: {estimate['project_name']}")
-    date_text = str(estimate["estimate_date"])[:10]
-    lines.append(f"Date: {date_text}" + (f"   Valid until: {str(estimate['valid_until'])[:10]}" if estimate.get("valid_until") else ""))
+    lines.append(f"Date: {show_date(estimate['estimate_date'])}" + (f"   Valid until: {show_date(estimate['valid_until'])}" if estimate.get("valid_until") else ""))
     lines += ["", f"{'Qty':>9}  {'Unit':<6} {'Description':<40} {'Price':>11} {'Total':>12}", "-" * 82]
     for line in estimate["lines"]:
         quantity = float(line["quantity"])
@@ -146,11 +151,24 @@ def plain_text(estimate: dict[str, Any]) -> str:
     lines += ["-" * 82, f"{'Subtotal':>68} {money(totals['subtotal']):>13}",
               f"{'Overhead & profit ' + format(float(estimate['markup_pct']), 'g') + '%':>68} {money(totals['markup']):>13}"]
     if float(estimate["tax_pct"] or 0):
-        lines.append(f"{'Tax ' + format(float(estimate['tax_pct']), 'g') + '%':>68} {money(totals['tax']):>13}")
+        lines.append(f"{estimate.get('tax_label', 'Tax') + ' ' + format(float(estimate['tax_pct']), 'g') + '%':>68} {money(totals['tax']):>13}")
     lines.append(f"{'TOTAL':>68} {money(totals['total']):>13}")
+    if estimate.get("amount_in_words"):
+        lines.append(f"({estimate['amount_in_words']})")
     if estimate.get("notes"):
         lines += ["", estimate["notes"]]
     return "\n".join(lines)
+
+
+def show_date(value) -> str:
+    """A date in the region.date_format setting (DD-MM-YYYY for India)."""
+    text = str(value)[:10]
+    try:
+        day = dt.date.fromisoformat(text)
+    except ValueError:
+        return text
+    pattern = str(catalog.load_context().setting("region.date_format", "YYYY-MM-DD"))
+    return pattern.replace("YYYY", f"{day.year:04d}").replace("MM", f"{day.month:02d}").replace("DD", f"{day.day:02d}")
 
 
 def default_valid_until() -> dt.date:

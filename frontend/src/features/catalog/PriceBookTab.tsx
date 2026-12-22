@@ -12,7 +12,7 @@ import { useApiAction } from '../../utils/notify'
 import { unitCodeLabels } from '../../utils/units'
 import { materialBody, useCatalogMaterials, useCatalogWrites } from './catalogApi'
 
-const CATEGORY_COLORS: Record<string, string> = { mortar: 'volcano', concrete: 'default', steel: 'geekblue', aggregate: 'gold', accessory: 'cyan', paving: 'green', labor: 'purple' }
+const CATEGORY_COLORS: Record<string, string> = { mortar: 'volcano', concrete: 'default', steel: 'geekblue', aggregate: 'gold', accessory: 'cyan', paving: 'green', labor: 'purple', finish: 'magenta', roofing: 'orange' }
 const UNIT_OPTIONS = Object.entries(unitCodeLabels).map(([value, label]) => ({ value, label }))
 const CATEGORY_OPTIONS = Object.keys(CATEGORY_COLORS).map((category) => ({ value: category, label: category }))
 

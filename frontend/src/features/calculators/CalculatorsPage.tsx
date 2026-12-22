@@ -14,6 +14,11 @@ import CoursingCalculator from './CoursingCalculator'
 import MortarCalculator from './MortarCalculator'
 import PaversCalculator from './PaversCalculator'
 import WallCalculator from './WallCalculator'
+import PlasterCalculator from './PlasterCalculator'
+import TilesCalculator from './TilesCalculator'
+import PaintCalculator from './PaintCalculator'
+import SteelCalculator from './SteelCalculator'
+import LandConverter from './LandConverter'
 
 /** Tab page hosting every calculator. */
 export default function CalculatorsPage() {
@@ -39,6 +44,11 @@ export default function CalculatorsPage() {
       case 'concrete': return <ConcreteCalculator key={toolKey} initialInputs={savedInputs} />
       case 'mortar': return <MortarCalculator key={toolKey} initialInputs={savedInputs} />
       case 'coursing': return <CoursingCalculator key={toolKey} initialInputs={savedInputs} />
+      case 'plaster': return <PlasterCalculator key={toolKey} initialInputs={savedInputs} />
+      case 'tiles': return <TilesCalculator key={toolKey} initialInputs={savedInputs} />
+      case 'paint': return <PaintCalculator key={toolKey} initialInputs={savedInputs} />
+      case 'steel': return <SteelCalculator key={toolKey} initialInputs={savedInputs} />
+      case 'land': return <LandConverter key={toolKey} />
       default: return <PaversCalculator key={toolKey} initialInputs={savedInputs} />
     }
   }

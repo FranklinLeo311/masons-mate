@@ -11,7 +11,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 
-from app.api.routers import auth, calc, catalog, dashboard, designs, estimates, meta, projects
+from app.api.routers import auth, calc, catalog, dashboard, designs, estimates, labour, meta, projects
 from app.core.config import get_settings
 from app.core.logging import setup_logging
 
@@ -34,7 +34,7 @@ async def timing(request: Request, call_next):
 
 
 for api_router in (auth.router, auth.users, meta.router, catalog.router, calc.router, projects.router, designs.router,
-                   estimates.router, dashboard.router):
+                   estimates.router, dashboard.router, labour.router):
     app.include_router(api_router, prefix=settings.api_prefix)
 
 

@@ -6,7 +6,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Alert, Button, Form, Input, Modal, Select, Spin } from 'antd'
 import { useState, type ReactNode } from 'react'
 import { getData, postData } from '../../api/client'
-import { queryKeys, useUnitTypes } from '../../api/hooks'
+import { queryKeys, useSetting, useUnitTypes } from '../../api/hooks'
 import type { CalculatorTool, EstimateItem, Paged, ProjectRow, TakeoffRow, UnitCategory, UnitType } from '../../api/types'
 import { useAuth } from '../../auth/AuthContext'
 import AddToEstimateModal from '../../components/AddToEstimateModal'
@@ -36,14 +36,20 @@ export function FieldGroupTitle({ children }: { children: ReactNode }) {
   return <div className="mb-2 mt-1 border-t border-dashed border-black/10 pt-3 text-[11px] font-bold uppercase tracking-wider opacity-60">{children}</div>
 }
 
-/** Preset picker for bricks / blocks / pavers of the given categories, plus "Custom size". */
+/** Preset picker for bricks / blocks / pavers of the given categories, plus "Custom size". The region chosen in
+ *  Settings (India by default) and masons' own sizes come first; other regions are grouped at the end. */
 export function UnitPresetSelect({ categories, value, onChange }: { categories: UnitCategory[]; value: string; onChange: (code: string, unitType?: UnitType) => void }) {
   const unitTypes = useUnitTypes().filter((unitType) => categories.includes(unitType.category))
-  const groups = categories.map((category) => ({
-    label: category === 'brick' ? 'Bricks' : category === 'block' ? 'Blocks' : 'Pavers',
-    options: unitTypes.filter((unitType) => unitType.category === category)
-      .map((unitType) => ({ value: unitType.code, label: `${unitType.name}${unitType.region ? ` · ${unitType.region}` : ''}` })),
-  }))
+  const region = String(useSetting<string>('region.catalog_region', 'India'))
+  const local = (unitType: UnitType) => region === 'All' || !unitType.is_system || unitType.region === region
+  const option = (unitType: UnitType) => ({ value: unitType.code, label: `${unitType.name}${unitType.region && !local(unitType) ? ` · ${unitType.region}` : ''}` })
+  const groups = [
+    ...categories.map((category) => ({
+      label: category === 'brick' ? 'Bricks' : category === 'block' ? 'Blocks' : 'Pavers',
+      options: unitTypes.filter((unitType) => unitType.category === category && local(unitType)).map(option),
+    })),
+    { label: 'Other regions', options: unitTypes.filter((unitType) => !local(unitType)).map(option) },
+  ].filter((group) => group.options.length)
   return (
     <Select className="w-full" value={value} showSearch optionFilterProp="label"
             options={[...groups, { label: 'Other', options: [{ value: CUSTOM_UNIT, label: 'Custom size…' }] }]}

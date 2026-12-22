@@ -16,7 +16,7 @@ import {
   AddIcon, ArchiveIcon, BackIcon, CopyIcon, DataTable, DeleteIcon, ErrorAlert, IconButton, LoadingState, PageHeader, PrintIcon,
   SaveIcon, SectionCard,
 } from '../../components/ui'
-import { fmtMoney } from '../../utils/format'
+import { fmtMoney, isRupee, rupeesInWords } from '../../utils/format'
 import { useApiAction } from '../../utils/notify'
 import { unitCodeLabels } from '../../utils/units'
 import { estimateTotals } from './estimateShared'
@@ -182,10 +182,11 @@ export default function EstimateDetailPage() {
             {canWrite && <Checkbox checked={rememberPrices} onChange={(event) => setRememberPrices(event.target.checked)}>Remember changed prices in the price book</Checkbox>}
           </div>
           <div className="flex w-80 max-w-full flex-col gap-1.5">
-            <TotalRow label="Materials & labor" value={money(totals.subtotal)} />
+            <TotalRow label="Materials & labour" value={money(totals.subtotal)} />
             <TotalRow label={<span>Overhead &amp; profit <InputNumber size="small" className="!w-20" min={0} value={header.markup_pct} disabled={!canWrite} onChange={(value) => editHeader({ markup_pct: Number(value ?? 0) })} suffix="%" /></span>} value={money(totals.markup)} />
-            <TotalRow label={<span>Tax <InputNumber size="small" className="!w-20" min={0} value={header.tax_pct} disabled={!canWrite} onChange={(value) => editHeader({ tax_pct: Number(value ?? 0) })} suffix="%" /></span>} value={money(totals.tax)} />
+            <TotalRow label={<span>{estimate.tax_label ?? 'Tax'} <InputNumber size="small" className="!w-20" min={0} value={header.tax_pct} disabled={!canWrite} onChange={(value) => editHeader({ tax_pct: Number(value ?? 0) })} suffix="%" /></span>} value={money(totals.tax)} />
             <div className="display-title flex justify-between border-t-2 border-current pt-2 text-3xl"><span>Total</span><span>{money(totals.total)}</span></div>
+            {isRupee(header.currency) && <div className="text-right text-xs italic opacity-70">{rupeesInWords(totals.total)}</div>}
           </div>
         </div>
       </SectionCard>

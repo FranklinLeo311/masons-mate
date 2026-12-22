@@ -42,7 +42,7 @@ class EstimateSaveIn(BaseModel):
     project_id: str | None = None
     estimate_date: dt.date
     valid_until: dt.date | None = None
-    currency: str = Field(default="$", max_length=5)
+    currency: str = Field(default="₹", max_length=5)
     markup_pct: float = Field(ge=0, le=500, default=0)
     tax_pct: float = Field(ge=0, le=100, default=0)
     status_code: str = "draft"

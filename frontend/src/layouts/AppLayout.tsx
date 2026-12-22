@@ -7,7 +7,8 @@ import type { MenuProps } from 'antd'
 import { useMemo, useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
-import { DarkModeIcon, IconButton, LightModeIcon, LogoutIcon, MenuIcon, PanelToggle, Spacer, UnitSystemToggle, UserIcon } from '../components/ui'
+import { DarkModeIcon, IconButton, LightModeIcon, LogoutIcon, MenuIcon, PageTransition, PanelToggle, Spacer, UnitSystemToggle, UserIcon } from '../components/ui'
+import { useSetting } from '../api/hooks'
 import { appConfig } from '../config/app'
 import { navigation } from '../config/navigation'
 import { palette } from '../utils/colors'
@@ -38,6 +39,9 @@ export default function AppLayout({ dark, onToggleTheme }: { dark: boolean; onTo
   const [drawerOpen, setDrawerOpen] = useState(false)
   const screens = Grid.useBreakpoint()
   const isCompact = !screens.lg
+  const city = useSetting<string>('region.city', '')
+  const state = useSetting<string>('region.state', '')
+  const region = [city, state].filter(Boolean).join(', ')
 
   // Menu entries the user may see.
   const menuItems = useMemo<MenuProps['items']>(() => navigation.filter((entry) => can(entry.permission))
@@ -83,6 +87,7 @@ export default function AppLayout({ dark, onToggleTheme }: { dark: boolean; onTo
       <Layout>
         <Header className="flex items-center gap-2 border-b border-black/5 !px-3 md:gap-3 md:!px-4" style={{ height: 56, lineHeight: '56px' }}>
           {isCompact && <IconButton tooltip="Menu" size="middle" type="text" icon={<MenuIcon />} onClick={() => setDrawerOpen(true)} />}
+          {region && <span className="hidden truncate text-xs opacity-60 sm:inline">{region}</span>}
           <Spacer />
           <UnitSystemToggle />
           {!isCompact && <IconButton tooltip={dark ? 'Light mode' : 'Dark mode'} size="middle" type="text" icon={dark ? <LightModeIcon /> : <DarkModeIcon />} onClick={onToggleTheme} />}
@@ -96,7 +101,7 @@ export default function AppLayout({ dark, onToggleTheme }: { dark: boolean; onTo
           </Dropdown>
         </Header>
         <Content className="overflow-auto">
-          <Outlet />
+          <PageTransition routeKey={location.pathname.split('/').slice(0, 2).join('/')}><Outlet /></PageTransition>
         </Content>
       </Layout>
     </Layout>

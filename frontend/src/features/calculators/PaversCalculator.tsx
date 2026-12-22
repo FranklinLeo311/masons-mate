@@ -4,7 +4,7 @@
  */
 import { InputNumber, Select } from 'antd'
 import { useMemo, useState } from 'react'
-import { useLookups, useUnitTypes } from '../../api/hooks'
+import { useLookups, usePractice, useUnitTypes } from '../../api/hooks'
 import type { PaversCalcIn, PaversCalcOut } from '../../api/types'
 import { Figure, FigureRow, LengthInput, SectionCard, useUnits } from '../../components/ui'
 import { areaFromDisplay, areaToDisplay, areaUnitLabel, formatNumber } from '../../utils/units'
@@ -22,17 +22,18 @@ export default function PaversCalculator({ initialInputs }: { initialInputs?: Pa
   const units = useUnits()
   const paverTypes = useUnitTypes('paver')
   const patterns = useLookups('paver_pattern')
+  const india = usePractice() === 'india'
   const [shape, setShape] = useState<PaversCalcIn['shape']>(initialInputs?.shape ?? 'rect')
   const [lengthMm, setLengthMm] = useState<number | null>(initialInputs?.length_mm ?? 4876.8)
   const [widthMm, setWidthMm] = useState<number | null>(initialInputs?.width_mm ?? 3657.6)
   const [diameterMm, setDiameterMm] = useState<number | null>(initialInputs?.diameter_mm ?? 4267.2)
   const [areaM2, setAreaM2] = useState(initialInputs?.area_m2 ?? 27.87)
   const [perimeterMm, setPerimeterMm] = useState<number | null>(initialInputs?.perimeter_mm ?? 21336)
-  const [unitCode, setUnitCode] = useState(initialInputs?.unit_code ?? (initialInputs?.paver_length_mm ? CUSTOM_UNIT : 'paver-holland'))
+  const [unitCode, setUnitCode] = useState(initialInputs?.unit_code ?? (initialInputs?.paver_length_mm ? CUSTOM_UNIT : india && paverTypes.some((paver) => paver.code === 'tn-paver-zig') ? 'tn-paver-zig' : 'paver-holland'))
   const [customSize, setCustomSize] = useState({ paver_length_mm: initialInputs?.paver_length_mm ?? 198, paver_width_mm: initialInputs?.paver_width_mm ?? 98 })
-  const [patternCode, setPatternCode] = useState(initialInputs?.pattern_code ?? 'herring45')
+  const [patternCode, setPatternCode] = useState(initialInputs?.pattern_code ?? (india ? 'running' : 'herring45'))
   const [baseMm, setBaseMm] = useState<number | null>(initialInputs?.base_mm ?? 101.6)
-  const [sandMm, setSandMm] = useState<number | null>(initialInputs?.sand_mm ?? 25.4)
+  const [sandMm, setSandMm] = useState<number | null>(initialInputs?.sand_mm ?? (india ? 50 : 25.4))
 
   const preset = unitCode === CUSTOM_UNIT ? undefined : paverTypes.find((paver) => paver.code === unitCode)
   const size = preset ? { paver_length_mm: preset.length_mm, paver_width_mm: preset.height_mm } : customSize

@@ -4,7 +4,7 @@
  * course-by-course table for marking a story pole.
  */
 import { useMemo, useState } from 'react'
-import { useUnitTypes } from '../../api/hooks'
+import { useSetting, useUnitTypes } from '../../api/hooks'
 import type { CoursingCalcIn, CoursingCalcOut } from '../../api/types'
 import { DataTable, Figure, FigureRow, LengthInput, LevelTag, SectionCard, useUnits } from '../../components/ui'
 import { formatNumber } from '../../utils/units'
@@ -19,13 +19,15 @@ const ON_COURSE_MM = 0.5
 export default function CoursingCalculator({ initialInputs }: { initialInputs?: Partial<CoursingCalcIn> }) {
   const units = useUnits()
   const unitTypes = useUnitTypes()
-  const [unitCode, setUnitCode] = useState(initialInputs?.unit_code ?? (initialInputs?.unit_height_mm ? CUSTOM_UNIT : 'modular'))
+  const defaultUnit = useSetting<string>('takeoff.default_unit', 'tn-chamber')
+  const [unitCode, setUnitCode] = useState(initialInputs?.unit_code ?? (initialInputs?.unit_height_mm ? CUSTOM_UNIT
+    : unitTypes.some((unitType) => unitType.code === defaultUnit) ? defaultUnit : 'modular'))
   const [customSize, setCustomSize] = useState({
     unit_height_mm: initialInputs?.unit_height_mm ?? 57.2, unit_length_mm: initialInputs?.unit_length_mm ?? 193.7, joint_mm: initialInputs?.joint_mm ?? 9.5,
   })
-  const [targetMm, setTargetMm] = useState<number | null>(initialInputs?.target_mm ?? 2438.4)
+  const [targetMm, setTargetMm] = useState<number | null>(initialInputs?.target_mm ?? 3048)
   const [sillMm, setSillMm] = useState<number | null>(initialInputs?.sill_mm ?? 914.4)
-  const [headMm, setHeadMm] = useState<number | null>(initialInputs?.head_mm ?? 2032)
+  const [headMm, setHeadMm] = useState<number | null>(initialInputs?.head_mm ?? 2133.6)
   const [wallLengthMm, setWallLengthMm] = useState<number | null>(initialInputs?.wall_length_mm ?? 5283.2)
 
   const preset = unitCode === CUSTOM_UNIT ? undefined : unitTypes.find((unitType) => unitType.code === unitCode)

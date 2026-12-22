@@ -18,13 +18,17 @@ export interface MortarType { code: string; cement_parts: number; lime_parts: nu
 export interface Material { id: number; code: string; name: string; category: string; unit_code: string; price: number; bag_kg: number | null; piece_mm: number | null; is_active: boolean; sort_order: number }
 export interface Setting { setting_key: string; setting_value: string | null; category: string; label: string; data_type: 'text' | 'number' | 'boolean' | 'select'; options: string | null; description: string | null; sort_order: number }
 
+export interface ConcreteGrade { code: string; cement_parts: number; sand_parts: number; aggregate_parts: number; water_cement: number; strength_mpa: number; use_text: string }
 export interface Meta {
   settings: Record<string, string | number | boolean>
   lookups: Record<string, Lookup[]>
   unit_types: UnitType[]
   mortar_types: MortarType[]
+  concrete_grades: ConcreteGrade[]
   materials: Material[]
 }
+/** Building practice the calculators follow (setting region.practice). */
+export type Practice = 'india' | 'us'
 
 export interface Paged<T> { items: T[]; total: number }
 
@@ -44,21 +48,24 @@ export interface WallCalcOut {
   units_before_waste: number; units_to_order: number; mortar_m3: number; premix_bags: number; masonry_cement_bags: number
   portland_bags: number; lime_bags: number; sand_t: number; ties: number; joint_reinf_runs: number; joint_reinf_m: number
   joint_reinf_pieces: number; grout_m3: number; mason_days: number; category: UnitCategory; unit: UnitDims & { name?: string; code?: string }
+  practice: Practice; cement_bags: number; sand_m3: number; collar_m3: number; helper_days: number
   notes: string[]; estimate_items: EstimateItem[]
 }
-export type ConcreteShape = 'slab' | 'footing' | 'column' | 'stairs'
+export type ConcreteShape = 'slab' | 'footing' | 'column' | 'stairs' | 'box'
 export interface ConcreteCalcIn {
   shape: ConcreteShape; length_mm?: number; width_mm?: number; thickness_mm?: number; depth_mm?: number; diameter_mm?: number
-  height_mm?: number; count?: number; steps?: number; rise_mm?: number; run_mm?: number; waste_pct?: number
-  rebar?: { enabled: boolean; spacing_mm?: number; cover_mm?: number; bars?: number }
+  height_mm?: number; count?: number; steps?: number; rise_mm?: number; run_mm?: number; waste_pct?: number; grade?: string
+  rebar?: { enabled: boolean; spacing_mm?: number; cover_mm?: number; bars?: number; bar_dia_mm?: number }
 }
 export interface ConcreteCalcOut {
   net_m3: number; total_m3: number; bags: { bag_kg: number; label: string; count: number }[]; readymix_m3: number; use_truck: boolean
   rebar_m: number; rebar_pieces: number; chairs: number; description: string; notes: string[]; estimate_items: EstimateItem[]
+  practice?: Practice; grade?: ConcreteGrade; proportion?: string; cement_bags?: number; cement_kg?: number; sand_m3?: number
+  aggregate_m3?: number; water_l?: number; dry_m3?: number; rebar_kg?: number; bar_dia_mm?: number
 }
 export interface MortarCalcOut {
   mortar_type: MortarType; cement_m3: number; lime_m3: number; sand_m3: number; portland_bags: number; lime_bags: number
-  masonry_cement_bags: number; sand_t: number; notes: string[]
+  masonry_cement_bags: number; sand_t: number; notes: string[]; practice?: Practice; proportion?: string
 }
 export interface WeatherOut { level: 'ok' | 'warn' | 'bad'; title: string; during: string[]; after: string[] }
 export interface CoursingCalcIn {
@@ -93,7 +100,7 @@ export interface Project extends ProjectRow {
   designs?: DesignRow[]; estimates?: EstimateRow[]; takeoffs?: TakeoffRow[]
 }
 export interface ProjectIn { name: string; client_name?: string | null; client_phone?: string | null; client_email?: string | null; site_address?: string | null; status_code?: string; start_date?: string | null; notes?: string | null }
-export type CalculatorTool = 'wall' | 'concrete' | 'mortar' | 'coursing' | 'pavers'
+export type CalculatorTool = 'wall' | 'concrete' | 'mortar' | 'coursing' | 'pavers' | 'plaster' | 'tiles' | 'paint' | 'steel' | 'house-cost'
 export interface TakeoffRow { public_id: string; tool: CalculatorTool; title: string; created_at: string; project_id: string | null }
 export interface TakeoffDetail extends TakeoffRow { inputs: Record<string, unknown>; results: Record<string, unknown> }
 
@@ -158,7 +165,8 @@ export interface EstimateLine { id?: number; sort_order?: number; item_code: str
 export interface EstimateDetail extends EstimateRow {
   valid_until: string | null; markup_pct: number; tax_pct: number; notes: string | null; lines: EstimateLine[]
   totals: { subtotal: number; markup: number; tax: number; total: number }
-  company: { name: string; phone: string; email: string; address: string }
+  company: { name: string; phone: string; email: string; address: string; gstin?: string }
+  tax_label?: string; amount_in_words?: string | null
 }
 export interface EstimateIn {
   title: string; client_name: string | null; project_id: string | null; estimate_date: string; valid_until: string | null; currency: string
@@ -167,5 +175,61 @@ export interface EstimateIn {
 
 export interface Dashboard {
   active_projects: number; open_estimates: number; open_estimate_value: number; accepted_value: number; design_count: number; unit_type_count: number
+  worker_count: number; on_site_today: number; wages_today: number
   recent_projects: ProjectRow[]; recent_estimates: EstimateRow[]; pipeline: { status_code: string; name: string; color: string | null; count: number; value: number }[]
 }
+
+/* ---------------------------------------------------------------- site & finishing tools */
+export interface PlasterCalcOut {
+  area_m2: number; thickness_mm: number; mortar_type: string; wet_m3: number; dry_m3: number; cement_bags: number; cement_m3: number
+  sand_m3: number; notes: string[]; estimate_items: EstimateItem[]
+}
+export interface TilesCalcOut {
+  floor_m2: number; skirting_m2: number; tiled_m2: number; waste_pct: number; tiles: number; boxes: number; box_m2: number; bed_mm: number
+  bed_cement_bags: number; bed_sand_m3: number; notes: string[]; estimate_items: EstimateItem[]
+}
+export interface PaintCalcOut { area_m2: number; paint_l: number; primer_l: number; putty_kg: number; coats: number; notes: string[]; estimate_items: EstimateItem[] }
+export interface SteelRowIn { dia_mm: number; length_mm: number; count: number; label?: string }
+export interface SteelCalcOut {
+  rows: (SteelRowIn & { total_m: number; kg_per_m: number; kg: number; label: string })[]
+  by_dia: { dia_mm: number; total_m: number; kg: number; stock_bars: number }[]
+  total_kg: number; binding_wire_kg: number; notes: string[]; estimate_items: EstimateItem[]
+}
+export type Quality = 'basic' | 'standard' | 'premium'
+export interface HouseCostIn {
+  floor_area_m2: number; floors: number; porch_area_m2: number; quality: Quality; rate_per_sqft?: number | null
+  compound_wall_mm: number; sump_litres: number; septic_tank: boolean; loan_amount: number; loan_rate_pct?: number | null; loan_years: number
+}
+export interface HouseCostOut {
+  built_up_m2: number; built_up_sqft: number; porch_sqft: number; rate_per_sqft: number; porch_rate_per_sqft: number; building_cost: number
+  extras: { code: string; label: string; quantity: number; unit_code: string; rate: number; amount: number }[]
+  total: number; cost_per_sqft: number
+  breakdown: { code: string; label: string; pct: number; amount: number }[]
+  quantities: { code: string; label: string; quantity: number; unit_code: string; price_book_cost: number | null }[]
+  stages: { code: string; label: string; pct: number; amount: number; cumulative_pct: number }[]
+  loan: { amount: number; rate_pct: number; years: number; emi: number; total_payable: number; interest: number }
+  notes: string[]; estimate_items: EstimateItem[]
+}
+
+/* ---------------------------------------------------------------- labour register */
+export type AttendanceStatus = 'present' | 'half' | 'absent'
+export interface Worker {
+  public_id: string; full_name: string; phone: string | null; role_code: string; daily_wage: number; notes: string | null; is_active: boolean
+  project_id: string | null; project_name: string | null; updated_at: string
+}
+export interface AttendanceWorker extends Worker {
+  status_code: AttendanceStatus | null; ot_hours: number | null; wage_amount: number | null; attendance_note: string | null; marked_project_id: string | null
+}
+export interface AttendanceDay {
+  work_date: string; workers: AttendanceWorker[]
+  summary: { marked: number; present: number; half: number; absent: number; wages: number }
+}
+export interface WageRow {
+  worker_id: string; full_name: string; role_code: string; daily_wage: number; present_days: number; half_days: number; absent_days: number
+  days_worked: number; ot_hours: number; earned: number; advances: number; paid: number; bonus: number; balance: number
+}
+export interface WageSheet {
+  date_from: string; date_to: string; rows: WageRow[]
+  totals: { days_worked: number; ot_hours: number; earned: number; advances: number; paid: number; bonus: number; balance: number }
+}
+export interface WorkerPayment { public_id: string; worker_id: string; full_name: string; pay_date: string; amount: number; kind: 'advance' | 'wage' | 'bonus'; note: string | null }

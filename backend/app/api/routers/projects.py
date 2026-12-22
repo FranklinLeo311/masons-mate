@@ -15,8 +15,9 @@ from app.api.deps import ProjectWriter, Reader
 from app.common.sql import ESTIMATE_ROW_SELECT, ESTIMATE_ROW_FROM, PROJECT_ROW_SELECT, page_clause
 from app.core import db
 from app.core.errors import BadRequest, NotFound
-from app.services import audit, catalog, masonry_calc
-from app.services.calc_models import ConcreteCalcIn, CoursingCalcIn, MortarCalcIn, PaversCalcIn, WallCalcIn
+from app.services import audit, catalog, masonry_calc, site_calc
+from app.services.calc_models import (ConcreteCalcIn, CoursingCalcIn, HouseCostIn, MortarCalcIn, PaintCalcIn, PaversCalcIn, PlasterCalcIn,
+                                      SteelCalcIn, TilesCalcIn, WallCalcIn)
 
 router = APIRouter(tags=["projects"])
 
@@ -36,7 +37,7 @@ class ProjectIn(BaseModel):
 class TakeoffIn(BaseModel):
     """Save-a-calculator-run body; the server recomputes the results from `inputs`."""
     project_id: str | None = None
-    tool: Literal["wall", "concrete", "mortar", "coursing", "pavers"]
+    tool: Literal["wall", "concrete", "mortar", "coursing", "pavers", "plaster", "tiles", "paint", "steel", "house-cost"]
     title: str = Field(min_length=1, max_length=200)
     inputs: dict[str, Any]
 
@@ -131,6 +132,11 @@ CALCULATORS = {
     "mortar": (MortarCalcIn, lambda body, context: masonry_calc.mortar_batch(body, context)),
     "coursing": (CoursingCalcIn, lambda body, _context: masonry_calc.coursing(body)),
     "pavers": (PaversCalcIn, lambda body, context: masonry_calc.pavers(body, context)),
+    "plaster": (PlasterCalcIn, lambda body, context: site_calc.plaster(body, context)),
+    "tiles": (TilesCalcIn, lambda body, context: site_calc.tiles(body, context)),
+    "paint": (PaintCalcIn, lambda body, context: site_calc.paint(body, context)),
+    "steel": (SteelCalcIn, lambda body, context: site_calc.steel(body, context)),
+    "house-cost": (HouseCostIn, lambda body, context: site_calc.house_cost(body, context)),
 }
 
 

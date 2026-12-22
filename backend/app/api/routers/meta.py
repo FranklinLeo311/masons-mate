@@ -21,7 +21,8 @@ def meta(_: User) -> dict:
     """Settings, pick lists, catalog, mortar types and price book for the whole UI."""
     context = catalog.load_context()
     return {"settings": context.settings, "lookups": context.lookups, "unit_types": list(context.unit_types.values()),
-            "mortar_types": list(context.mortar_types.values()), "materials": list(context.materials.values())}
+            "mortar_types": list(context.mortar_types.values()), "concrete_grades": list(context.concrete_grades.values()),
+            "materials": list(context.materials.values())}
 
 
 # ---------------------------------------------------------------- settings
@@ -52,8 +53,9 @@ def update_settings(body: SettingsIn, user: SettingsWriter) -> dict:
                     float(value)
                 except ValueError:
                     raise BadRequest(f"{key} must be a number")
-            if setting["data_type"] == "select" and setting["options"] and value not in setting["options"].split(","):
-                raise BadRequest(f"{key} must be one of {setting['options']}")
+            allowed = [option.split("|")[0].strip() for option in (setting["options"] or "").split(",") if option.strip()]
+            if setting["data_type"] == "select" and allowed and value not in allowed:
+                raise BadRequest(f"{key} must be one of {', '.join(allowed)}")
             updated += db.execute("UPDATE brisk.app_settings SET setting_value = ?, updated_at = SYSUTCDATETIME() WHERE setting_key = ?",
                                   (value, key), conn)
         audit.log_action("settings_updated", user_id=user.id, entity="settings", detail={"keys": list(body.values)}, conn=conn)

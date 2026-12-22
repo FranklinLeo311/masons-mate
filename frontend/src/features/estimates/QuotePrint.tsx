@@ -3,7 +3,7 @@
  * everything else on the page, so the browser's Print (or Save as PDF) outputs just the quote.
  */
 import type { EstimateDetail, EstimateLine } from '../../api/types'
-import { fmtDate, fmtMoney } from '../../utils/format'
+import { fmtDate, fmtMoney, isRupee, regionFormat, rupeesInWords } from '../../utils/format'
 import { unitCodeLabels } from '../../utils/units'
 
 /** Print rules: only #quote-print is visible, laid out on a plain white page. */
@@ -33,6 +33,7 @@ export default function QuotePrint({ estimate, lines, totals }: QuotePrintProps)
         <div>
           <div className="display-title text-3xl leading-none">{company.name}</div>
           <div className="mt-1 whitespace-pre-line text-xs">{[company.address, company.phone, company.email].filter(Boolean).join('\n')}</div>
+          {company.gstin && <div className="mt-1 text-xs font-semibold">GSTIN: {company.gstin}</div>}
         </div>
         <div className="text-right">
           <div className="display-title text-2xl leading-none">Estimate</div>
@@ -55,7 +56,7 @@ export default function QuotePrint({ estimate, lines, totals }: QuotePrintProps)
           {lines.map((line, index) => (
             <tr key={index} className="border-b border-black/20">
               <td className="py-1.5 pr-2">{line.description}</td>
-              <td className="num py-1.5 text-right">{Number(line.quantity).toLocaleString()}</td>
+              <td className="num py-1.5 text-right">{Number(line.quantity).toLocaleString(regionFormat.locale)}</td>
               <td className="py-1.5 pl-2">{unitCodeLabels[line.unit_code] ?? line.unit_code}</td>
               <td className="num py-1.5 text-right">{money(Number(line.unit_price))}</td>
               <td className="num py-1.5 text-right">{money(Number(line.quantity) * Number(line.unit_price))}</td>
@@ -64,11 +65,12 @@ export default function QuotePrint({ estimate, lines, totals }: QuotePrintProps)
         </tbody>
       </table>
       <div className="ml-auto mt-3 flex w-72 flex-col gap-1">
-        <div className="flex justify-between"><span>Materials &amp; labor</span><span className="num">{money(totals.subtotal)}</span></div>
+        <div className="flex justify-between"><span>Materials &amp; labour</span><span className="num">{money(totals.subtotal)}</span></div>
         {totals.markup > 0 && <div className="flex justify-between"><span>Overhead &amp; profit</span><span className="num">{money(totals.markup)}</span></div>}
-        {totals.tax > 0 && <div className="flex justify-between"><span>Tax ({estimate.tax_pct}%)</span><span className="num">{money(totals.tax)}</span></div>}
+        {totals.tax > 0 && <div className="flex justify-between"><span>{estimate.tax_label ?? 'Tax'} ({estimate.tax_pct}%)</span><span className="num">{money(totals.tax)}</span></div>}
         <div className="display-title flex justify-between border-t-2 border-black pt-1 text-2xl"><span>Total</span><span>{money(totals.total)}</span></div>
       </div>
+      {isRupee(estimate.currency) && <div className="mt-2 text-right text-xs italic">{rupeesInWords(totals.total)}</div>}
       {estimate.notes && <div className="mt-6 whitespace-pre-line border-t border-black/30 pt-3 text-xs">{estimate.notes}</div>}
     </div>
   )

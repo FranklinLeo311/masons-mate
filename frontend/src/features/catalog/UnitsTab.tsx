@@ -23,6 +23,9 @@ export default function UnitsTab() {
   const currency = String(useSetting('estimate.currency', '$'))
   const { data: unitTypes, isLoading } = useCatalogUnits()
   const [filter, setFilter] = useState<'all' | UnitCategory>('all')
+  const homeRegion = String(useSetting('region.catalog_region', 'India'))
+  const [regionFilter, setRegionFilter] = useState<'home' | 'all'>('home')
+  const inRegion = (unit: UnitType) => regionFilter === 'all' || homeRegion === 'All' || !unit.is_system || unit.region === homeRegion
   const [editing, setEditing] = useState<Partial<UnitType> | undefined>()
   const [formOpen, setFormOpen] = useState(false)
 
@@ -63,12 +66,14 @@ export default function UnitsTab() {
       <div className="flex flex-wrap items-center gap-2">
         <Segmented value={filter} onChange={(value) => setFilter(value as typeof filter)}
                    options={[{ value: 'all', label: 'All' }, { value: 'brick', label: 'Bricks' }, { value: 'block', label: 'Blocks' }, { value: 'paver', label: 'Pavers' }]} />
+        {homeRegion !== 'All' && <Segmented value={regionFilter} onChange={(value) => setRegionFilter(value as typeof regionFilter)}
+                                              options={[{ value: 'home', label: `${homeRegion} & mine` }, { value: 'all', label: 'All regions' }]} />}
         {canWrite && <Button type="primary" icon={<AddIcon />} className="ml-auto" onClick={() => openForm()}>Add your own size</Button>}
       </div>
       {categories.map((category) => (
         <SectionCard key={category} title={CATEGORY_TITLES[category]}>
           <DataTable<UnitType> rowKey="id" loading={isLoading} striped columns={columns}
-                               dataSource={(unitTypes ?? []).filter((unit) => unit.category === category)}
+                               dataSource={(unitTypes ?? []).filter((unit) => unit.category === category && inRegion(unit))}
                                onRowClick={canWrite ? (unit) => openForm(unit) : undefined} />
         </SectionCard>
       ))}

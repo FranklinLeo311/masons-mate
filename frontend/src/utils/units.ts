@@ -1,10 +1,27 @@
 /**
- * Unit conversion, parsing and formatting. The API is metric (mm, m², m³, kg, t); the UI shows either
- * imperial (feet-inches with fractions, sq ft, cu yd, tons) or metric, chosen per user.
+ * Unit conversion, parsing and formatting. The API is metric (mm, m², m³, kg, t); the UI shows lengths in feet-inches
+ * (with fractions) or metres, chosen per user in the header. In feet mode the region's unit profile decides the rest:
+ * Indian sites use inches or mm for small sizes, cft for volumes (sand / jelly also in lorry "units" of 100 cft), kg
+ * and °C; US sites use cu yd, US tons and °F. Metres mode is fully metric.
  * "long" lengths are wall/room sizes (ft-in or m); "short" lengths are unit/joint/thickness sizes (in or mm).
  */
+import { regionFormat } from './format'
+
 export type UnitSystem = 'imperial' | 'metric'
 export type LengthScale = 'long' | 'short'
+
+/** Region unit choices used in feet mode (settings units.*). */
+export interface UnitProfile {
+  short: 'in' | 'mm'
+  volume: 'cft' | 'yd3' | 'm3'
+  mass: 'kg' | 'lb'
+  temperature: 'C' | 'F'
+  bulkLot: 'unit' | 'brass' | 'none'
+}
+export const indiaProfile: UnitProfile = { short: 'in', volume: 'cft', mass: 'kg', temperature: 'C', bulkLot: 'unit' }
+/** Profile in force for a system: metres mode is always fully metric. */
+export const effectiveProfile = (system: UnitSystem, profile: UnitProfile): UnitProfile =>
+  (system === 'metric' ? { short: 'mm', volume: 'm3', mass: 'kg', temperature: 'C', bulkLot: profile.bulkLot } : profile)
 
 export const MM_PER_INCH = 25.4
 export const MM_PER_FOOT = 304.8
@@ -88,10 +105,10 @@ export function lengthInputText(mm: number | null | undefined, system: UnitSyste
 export const lengthUnitLabel = (system: UnitSystem, scale: LengthScale) =>
   (system === 'imperial' ? (scale === 'long' ? 'ft' : 'in') : (scale === 'long' ? 'm' : 'mm'))
 
-/** Locale number with fixed decimals; "—" for non-numbers. */
+/** Region-grouped number with fixed decimals; "—" for non-numbers. */
 export const formatNumber = (value: number | null | undefined, decimals = 0) =>
   (value == null || !Number.isFinite(value) ? '—'
-    : value.toLocaleString(undefined, { minimumFractionDigits: decimals, maximumFractionDigits: decimals }))
+    : value.toLocaleString(regionFormat.locale, { minimumFractionDigits: decimals, maximumFractionDigits: decimals }))
 
 /** Millimetres for display with units: `12' 6"` / `3.81 m`, or short scale `3/8"` / `10 mm`. */
 export function showLength(mm: number | null | undefined, system: UnitSystem, scale: LengthScale = 'long', fine = false): string {
@@ -104,17 +121,41 @@ export function showLength(mm: number | null | undefined, system: UnitSystem, sc
 export const showArea = (m2: number | null | undefined, system: UnitSystem) =>
   (m2 == null ? '—' : system === 'imperial' ? `${formatNumber(m2 / M2_PER_FT2, 1)} sq ft` : `${formatNumber(m2, 2)} m²`)
 
-/** Cubic metres for display: "2.45 cu yd" / "1.87 m³". */
-export const showVolume = (m3: number | null | undefined, system: UnitSystem) =>
-  (m3 == null ? '—' : system === 'imperial' ? `${formatNumber(m3 / M3_PER_YD3, 2)} cu yd` : `${formatNumber(m3, 2)} m³`)
+/** Cubic metres in the profile's volume unit: "35.3 cft" / "2.45 cu yd" / "1.87 m³". */
+export function showVolume(m3: number | null | undefined, system: UnitSystem, profile: UnitProfile = indiaProfile): string {
+  if (m3 == null) return '—'
+  const volume = effectiveProfile(system, profile).volume
+  if (volume === 'cft') return `${formatNumber(m3 / M3_PER_FT3, m3 / M3_PER_FT3 < 100 ? 1 : 0)} cft`
+  if (volume === 'yd3') return `${formatNumber(m3 / M3_PER_YD3, 2)} cu yd`
+  return `${formatNumber(m3, 2)} m³`
+}
 
-/** Cubic metres in cubic feet (imperial) or litres (metric), for small mortar batches. */
+/** Sand / jelly volume with the lorry measure: "184 cft · 1.84 units". */
+export function showBulk(m3: number | null | undefined, system: UnitSystem, profile: UnitProfile = indiaProfile): string {
+  if (m3 == null) return '—'
+  const lot = profile.bulkLot
+  const base = showVolume(m3, system, profile)
+  if (lot === 'none') return base
+  const lots = m3 / (100 * M3_PER_FT3)
+  return `${base} · ${formatNumber(lots, 2)} ${lot === 'unit' ? (lots === 1 ? 'unit' : 'units') : 'brass'}`
+}
+
+/** Cubic metres in cubic feet (feet mode) or litres (metres mode), for small mortar batches. */
 export const showSmallVolume = (m3: number | null | undefined, system: UnitSystem) =>
   (m3 == null ? '—' : system === 'imperial' ? `${formatNumber(m3 / M3_PER_FT3, 1)} cu ft` : `${formatNumber(m3 * 1000, 0)} L`)
 
-/** Metric tonnes for display: "3.2 tons" (US short tons) / "2.9 t". */
-export const showTonnes = (tonnes: number | null | undefined, system: UnitSystem) =>
-  (tonnes == null ? '—' : system === 'imperial' ? `${formatNumber(tonnes / T_PER_SHORT_TON, 2)} tons` : `${formatNumber(tonnes, 2)} t`)
+/** Metric tonnes for display: "820 kg" / "2.4 t" (kg profile) or "3.2 tons" (US short tons). */
+export function showTonnes(tonnes: number | null | undefined, system: UnitSystem, profile: UnitProfile = indiaProfile): string {
+  if (tonnes == null) return '—'
+  if (effectiveProfile(system, profile).mass === 'lb') return `${formatNumber(tonnes / T_PER_SHORT_TON, 2)} tons`
+  return tonnes < 1 ? `${formatNumber(tonnes * 1000, 0)} kg` : `${formatNumber(tonnes, 2)} t`
+}
+
+/** Kilograms for display: "106.7 kg" / "235 lb". */
+export function showKg(kg: number | null | undefined, system: UnitSystem, profile: UnitProfile = indiaProfile): string {
+  if (kg == null) return '—'
+  return effectiveProfile(system, profile).mass === 'lb' ? `${formatNumber(kg / KG_PER_LB, 0)} lb` : `${formatNumber(kg, kg < 100 ? 1 : 0)} kg`
+}
 
 /** Area value in the system's unit (for number inputs). */
 export const areaToDisplay = (m2: number, system: UnitSystem) => (system === 'imperial' ? m2 / M2_PER_FT2 : m2)
@@ -123,18 +164,21 @@ export const areaFromDisplay = (value: number, system: UnitSystem) => (system ==
 /** Area unit label. */
 export const areaUnitLabel = (system: UnitSystem) => (system === 'imperial' ? 'sq ft' : 'm²')
 /** Volume unit label for big volumes. */
-export const volumeUnitLabel = (system: UnitSystem) => (system === 'imperial' ? 'cu yd' : 'm³')
+export const volumeUnitLabel = (system: UnitSystem, profile: UnitProfile = indiaProfile) =>
+  ({ cft: 'cft', yd3: 'cu yd', m3: 'm³' }[effectiveProfile(system, profile).volume])
 /** m³ in the big-volume display unit. */
-export const volumeToDisplay = (m3: number, system: UnitSystem) => (system === 'imperial' ? m3 / M3_PER_YD3 : m3)
+export const volumeToDisplay = (m3: number, system: UnitSystem, profile: UnitProfile = indiaProfile) =>
+  ({ cft: m3 / M3_PER_FT3, yd3: m3 / M3_PER_YD3, m3 }[effectiveProfile(system, profile).volume])
 
-/** Temperature typed in the system's unit -> °C, and back. */
-export const temperatureToC = (value: number, system: UnitSystem) => (system === 'imperial' ? ((value - 32) * 5) / 9 : value)
-export const temperatureFromC = (celsius: number, system: UnitSystem) => (system === 'imperial' ? (celsius * 9) / 5 + 32 : celsius)
+/** Temperature typed in the profile's unit -> °C, and back. */
+export const temperatureToC = (value: number, fahrenheit: boolean) => (fahrenheit ? ((value - 32) * 5) / 9 : value)
+export const temperatureFromC = (celsius: number, fahrenheit: boolean) => (fahrenheit ? (celsius * 9) / 5 + 32 : celsius)
 /** Wind typed in mph / km/h -> km/h, and back. */
-export const windToKmh = (value: number, system: UnitSystem) => (system === 'imperial' ? value * 1.609344 : value)
-export const windFromKmh = (kmh: number, system: UnitSystem) => (system === 'imperial' ? kmh / 1.609344 : kmh)
+export const windToKmh = (value: number, mph: boolean) => (mph ? value * 1.609344 : value)
+export const windFromKmh = (kmh: number, mph: boolean) => (mph ? kmh / 1.609344 : kmh)
 
 /** Unit-code labels for estimate lines and the price book. */
 export const unitCodeLabels: Record<string, string> = {
-  ea: 'each', bag: 'bag', m3: 'm³', yd3: 'cu yd', t: 't', ton: 'ton', m: 'm', ft: 'ft', m2: 'm²', ft2: 'sq ft', day: 'day', hr: 'hr',
+  ea: 'nos', bag: 'bag', m3: 'm³', yd3: 'cu yd', cft: 'cft', unit: 'unit (100 cft)', t: 't', ton: 'ton', kg: 'kg', m: 'm', ft: 'rft',
+  m2: 'm²', ft2: 'sq ft', l: 'litre', day: 'day', hr: 'hr', ls: 'lump sum',
 }

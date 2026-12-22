@@ -19,6 +19,7 @@ from app.common.units import both_units
 from app.services import pricing
 from app.services.catalog import CalcContext
 from app.services.masonry_calc import (BED_JOINT_ADJUST_MM, HEAD_JOINT_ADJUST_MM, MODULE_TOLERANCE_MM, courses_for_height, face_geometry,
+                                       helpers_per_mason, labour_items, mortar_items, mortar_type, site_mix_bags,
                                       units_per_day)
 
 COURSE_TOLERANCE_MM = 1.5       # a sill/head within this of a story-pole mark counts as "on course"
@@ -114,6 +115,8 @@ def takeoff(design: dict[str, Any], context: CalcContext) -> dict[str, Any]:
     bearing = context.number("design.lintel_bearing_mm", 200)
     reinf_spacing = context.number("design.joint_reinf_spacing_mm", 406)
     tie_area = context.number("design.tie_area_m2", 0.248)
+    india = context.practice == "india"
+    bar_dia = context.number("design.rebar_dia_mm", 10)
 
     wall_rows: list[dict[str, Any]] = []
     opening_rows: list[dict[str, Any]] = []
@@ -185,9 +188,9 @@ def takeoff(design: dict[str, Any], context: CalcContext) -> dict[str, Any]:
             wall_warnings.append(f"{label}: length {both_units(length)} needs a cut unit every course; "
                                  f"{both_units(shorter)} or {both_units(longer)} works out to whole and half units.")
 
-        if unit["category"] == "brick" and wythes == 1 and wall.get("kind") in ("exterior", "garden"):
+        if unit["category"] == "brick" and wythes == 1 and wall.get("kind") in ("exterior", "garden") and not india:
             ties += net_m2 / tie_area if tie_area else 0
-        if (unit["category"] == "block" or wythes > 1) and reinf_spacing:
+        if (unit["category"] == "block" or wythes > 1) and reinf_spacing and not india:
             joint_reinf_m += int(height // reinf_spacing) * length / 1000 * 1.1
         if wall.get("kind", "exterior") in FOOTING_KINDS and wall["floor_id"] == ground_floor_id:
             footing_m3 += length * context.number("design.footing_width_mm", 450) * context.number("design.footing_depth_mm", 250) / 1e9
@@ -241,6 +244,8 @@ def takeoff(design: dict[str, Any], context: CalcContext) -> dict[str, Any]:
     lintel_m = sum(row["lintel_mm"] for row in lintels) / 1000
     premix = context.materials.get("premix_mortar") or {}
     premix_bags = pricing.bags_needed(mortar_m3, premix.get("bag_kg") or 36.29, context.number("density.mortar_kg_m3", 2000))
+    mortar = mortar_type(context, None)
+    site_mix = site_mix_bags(context, mortar, mortar_m3)
     reinf_piece_m = ((context.materials.get("joint_reinf") or {}).get("piece_mm") or 3048) / 1000
     concrete_waste = 1 + context.number("takeoff.concrete_waste_pct", 10) / 100
     footing_rebar_m = sum(wall_length(wall) for wall in walls
@@ -250,18 +255,19 @@ def takeoff(design: dict[str, Any], context: CalcContext) -> dict[str, Any]:
 
     items = pricing.compact(
         [pricing.unit_item(units_lookup[row["unit_code"]], row["units_to_order"], SOURCE) for row in units_by_type] + [
-            pricing.material_item(context, "premix_mortar", premix_bags, "count", SOURCE),
+            *mortar_items(context, mortar, mortar_m3, SOURCE, "walls"),
             pricing.material_item(context, "veneer_tie", math.ceil(ties - 1e-9), "count", SOURCE),
             pricing.material_item(context, "joint_reinf", joint_reinf_m, "length_m", SOURCE),
-            pricing.material_item(context, "lintel", lintel_m, "length_m", SOURCE, f"Steel angle lintels ({len(lintels)} openings)"),
+            pricing.material_item(context, "lintel", lintel_m, "length_m", SOURCE,
+                                  f"{'RCC lintels' if india else 'Steel angle lintels'} ({len(lintels)} openings)"),
             pricing.material_item(context, "readymix", footing_m3 * concrete_waste, "volume_m3", SOURCE, "Ready-mix concrete, footings"),
-            pricing.material_item(context, "rebar", footing_rebar_m if footing_m3 else 0, "length_m", SOURCE, "Rebar, footings (2 bars)"),
+            pricing.rebar_item(context, footing_rebar_m if footing_m3 else 0, bar_dia, SOURCE, "Rebar, footings (2 bars)" if not india else None),
             pricing.material_item(context, "readymix", ground_slab_m3 * concrete_waste, "volume_m3", SOURCE, "Ready-mix concrete, ground floor slab"),
             pricing.material_item(context, "readymix", suspended_slab_m3 * concrete_waste, "volume_m3", SOURCE, "Ready-mix concrete, upper floor slabs"),
-            pricing.material_item(context, "rebar", slab_grid_rebar_m(suspended_slab_m3 / upper_slab_thickness_m if upper_slab_thickness_m else 0),
-                                  "length_m", SOURCE, "Rebar, upper floor slabs"),
+            pricing.rebar_item(context, slab_grid_rebar_m(suspended_slab_m3 / upper_slab_thickness_m if upper_slab_thickness_m else 0),
+                               bar_dia, SOURCE, "Rebar, upper floor slabs" if not india else None),
             *roof_items(context, roof, roof_waste, concrete_waste),
-            pricing.material_item(context, "mason_day", mason_days, "count", SOURCE),
+            *labour_items(context, mason_days, SOURCE),
         ])
     return {
         "walls": wall_rows, "openings": opening_rows, "units_by_type": units_by_type,
@@ -270,7 +276,9 @@ def takeoff(design: dict[str, Any], context: CalcContext) -> dict[str, Any]:
                    "mortar_m3": mortar_m3, "premix_bags": premix_bags, "ties": math.ceil(ties - 1e-9),
                    "joint_reinf_pieces": math.ceil(joint_reinf_m / reinf_piece_m - 1e-9) if joint_reinf_m else 0,
                    "lintel_m": lintel_m, "lintel_count": len(lintels), "footing_m3": footing_m3, "slab_m3": slab_m3,
-                   "floor_area_m2": floor_area_m2, "mason_days": mason_days,
+                   "floor_area_m2": floor_area_m2, "mason_days": mason_days, "helper_days": mason_days * helpers_per_mason(context),
+                   "cement_bags": site_mix["portland_bags"], "sand_m3": site_mix["sand_m3"], "mortar_type": mortar["code"],
+                   "practice": context.practice,
                    "corner_count": sum(corner_count([wall for wall in walls if wall["floor_id"] == floor["id"]]) for floor in floors),
                    "floor_count": len(floors), "roof_area_m2": roof["surface_area_m2"] if roof else 0.0},
         "floors": floor_rows, "roof": {key: value for key, value in roof.items() if key != "gable_m2"} if roof else None,
@@ -332,7 +340,8 @@ def roof_items(context: CalcContext, roof: dict[str, Any] | None, roof_waste: fl
         return []
     if roof["type"] == "flat":
         return [pricing.material_item(context, "readymix", roof["flat_slab_m3"] * concrete_waste, "volume_m3", SOURCE, "Ready-mix concrete, flat roof slab"),
-                pricing.material_item(context, "rebar", slab_grid_rebar_m(roof["plan_area_m2"]), "length_m", SOURCE, "Rebar, flat roof slab")]
+                pricing.rebar_item(context, slab_grid_rebar_m(roof["plan_area_m2"]), context.number("design.rebar_dia_mm", 10), SOURCE,
+                                   "Rebar, flat roof slab" if context.practice != "india" else None)]
     covering = context.materials.get(roof.get("covering_code") or "")
     return [
         pricing.material_item(context, covering["code"], roof["surface_area_m2"] * roof_waste, "area_m2", SOURCE) if covering else None,

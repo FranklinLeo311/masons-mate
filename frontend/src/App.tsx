@@ -3,6 +3,7 @@
  * Every screen except the login page is wrapped in RequireAuth and rendered inside AppLayout; routes are lazy-loaded.
  */
 import { App as AntApp, ConfigProvider, theme } from 'antd'
+import { MotionConfig } from 'motion/react'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { useAuth } from './auth/AuthContext'
@@ -23,6 +24,8 @@ const EstimatesPage = lazy(() => import('./features/estimates/EstimatesPage'))
 const EstimateDetailPage = lazy(() => import('./features/estimates/EstimateDetailPage'))
 const CatalogPage = lazy(() => import('./features/catalog/CatalogPage'))
 const SettingsPage = lazy(() => import('./features/settings/SettingsPage'))
+const HouseCostPage = lazy(() => import('./features/costing/HouseCostPage'))
+const LabourPage = lazy(() => import('./features/labour/LabourPage'))
 
 /** Full-size spinner shown while a lazy page or the current user is loading. */
 const Loading = () => <LoadingState fill />
@@ -53,6 +56,7 @@ export default function App() {
         },
       }}
     >
+      <MotionConfig reducedMotion="user">
       <AntApp className="h-full">
         <Suspense fallback={<Loading />}>
           <Routes>
@@ -68,6 +72,9 @@ export default function App() {
               <Route path="estimates" element={<EstimatesPage />} />
               <Route path="estimates/:estimateId" element={<EstimateDetailPage />} />
               <Route path="catalog" element={<CatalogPage />} />
+              <Route path="cost" element={<HouseCostPage />} />
+              <Route path="labour" element={<LabourPage />} />
+              <Route path="labour/:tab" element={<LabourPage />} />
               <Route path="settings" element={<SettingsPage />} />
               <Route path="settings/:tab" element={<SettingsPage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
@@ -75,6 +82,7 @@ export default function App() {
           </Routes>
         </Suspense>
       </AntApp>
+      </MotionConfig>
     </ConfigProvider>
   )
 }

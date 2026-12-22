@@ -23,8 +23,13 @@ export const roleOptions = ['admin', 'estimator', 'viewer'] as const
 /** Calculator tabs (route /tools/:tool). */
 export const calculatorTools = [
   { key: 'wall', label: 'Brick & Block' },
-  { key: 'concrete', label: 'Concrete' },
+  { key: 'concrete', label: 'Concrete & RCC' },
+  { key: 'plaster', label: 'Plaster' },
+  { key: 'tiles', label: 'Tiles & Flooring' },
+  { key: 'paint', label: 'Paint' },
+  { key: 'steel', label: 'Steel (TMT)' },
   { key: 'mortar', label: 'Mortar & Weather' },
-  { key: 'coursing', label: 'Coursing' },
   { key: 'pavers', label: 'Pavers' },
+  { key: 'coursing', label: 'Coursing' },
+  { key: 'land', label: 'Land & Units' },
 ] as const

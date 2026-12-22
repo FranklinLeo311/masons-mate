@@ -5,7 +5,9 @@ from fastapi import APIRouter
 
 from app.api.deps import Reader
 from app.common.sql import ESTIMATE_ROW_FROM, ESTIMATE_ROW_SELECT, PROJECT_ROW_SELECT
+from app.common.clock import site_today
 from app.core import db
+from app.services import catalog
 
 router = APIRouter(tags=["dashboard"])
 
@@ -16,6 +18,7 @@ OPEN_ESTIMATE_STATUSES = ("draft", "sent")
 @router.get("/dashboard")
 def dashboard(_: Reader) -> dict:
     """All dashboard numbers in one round trip."""
+    today = site_today(str(catalog.load_context().setting("region.timezone", "Asia/Kolkata")))
     with db.connection() as conn:
         counts = db.query_one(
             "SELECT "
@@ -24,8 +27,13 @@ def dashboard(_: Reader) -> dict:
             "(SELECT COALESCE(SUM(total_amount), 0) FROM brisk.estimates WHERE is_archived = 0 AND status_code IN (?, ?)) AS open_estimate_value, "
             "(SELECT COALESCE(SUM(total_amount), 0) FROM brisk.estimates WHERE is_archived = 0 AND status_code = 'accepted') AS accepted_value, "
             "(SELECT COUNT(*) FROM brisk.home_designs WHERE is_archived = 0) AS design_count, "
-            "(SELECT COUNT(*) FROM brisk.unit_types WHERE is_active = 1) AS unit_type_count",
-            (*CLOSED_PROJECT_STATUSES, *OPEN_ESTIMATE_STATUSES, *OPEN_ESTIMATE_STATUSES), conn)
+            "(SELECT COUNT(*) FROM brisk.unit_types WHERE is_active = 1) AS unit_type_count, "
+            "(SELECT COUNT(*) FROM brisk.workers WHERE is_archived = 0 AND is_active = 1) AS worker_count, "
+            "(SELECT COUNT(*) FROM brisk.attendance a JOIN brisk.workers w ON w.id = a.worker_id AND w.is_archived = 0 "
+            "WHERE a.work_date = ? AND a.status_code <> 'absent') AS on_site_today, "
+            "(SELECT COALESCE(SUM(a.wage_amount), 0) FROM brisk.attendance a JOIN brisk.workers w ON w.id = a.worker_id AND w.is_archived = 0 "
+            "WHERE a.work_date = ?) AS wages_today",
+            (*CLOSED_PROJECT_STATUSES, *OPEN_ESTIMATE_STATUSES, *OPEN_ESTIMATE_STATUSES, today, today), conn)
         pipeline = db.query(
             "SELECT l.code AS status_code, l.name, l.color, COUNT(p.id) AS count, COALESCE(SUM(job_totals.total), 0) AS value "
             "FROM brisk.lookups l LEFT JOIN brisk.projects p ON p.status_code = l.code AND p.is_archived = 0 "
